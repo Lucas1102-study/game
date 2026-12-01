@@ -1,0 +1,1435 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Tuần Đầu Tiên – Lucas Omega</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;600;800&family=Dancing+Script:wght@700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --ink:#1f2a44; --muted:#66728a; --accent:#2f8fd8; --gold:#c9a227; --ok:#38b26b;
+  --joy:clamp(104px,24vmin,150px);
+  --sl:env(safe-area-inset-left,0px); --sr:env(safe-area-inset-right,0px);
+  --st:env(safe-area-inset-top,0px);  --sb:env(safe-area-inset-bottom,0px);
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;background:#bfe6ff;color:var(--ink);
+  font-family:"Be Vietnam Pro",system-ui,"Segoe UI",Arial,sans-serif;
+  -webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;touch-action:none}
+canvas#game{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+.hidden{display:none!important}
+button{font-family:inherit;cursor:pointer}
+
+/* ---------- HUD ---------- */
+#hud{position:fixed;inset:0;pointer-events:none;z-index:5}
+#topLeft{position:absolute;top:calc(10px + var(--st));left:calc(10px + var(--sl));display:flex;flex-direction:column;gap:6px;align-items:flex-start}
+.chip{background:rgba(255,255,255,.92);border-radius:99px;padding:5px 12px;font-weight:700;font-size:14px;box-shadow:0 4px 14px rgba(20,40,80,.16)}
+#todo{position:absolute;top:calc(10px + var(--st));right:calc(10px + var(--sr));width:min(290px,50vw);
+  background:rgba(255,255,255,.94);border-radius:16px;padding:10px 12px 8px;box-shadow:0 6px 20px rgba(20,40,80,.18);font-size:13.5px}
+#todo{pointer-events:auto;cursor:pointer}
+#todo .head{display:flex;align-items:center;gap:8px}
+#todo .head::after{content:"▾";color:var(--muted);font-size:12px}
+#todo.collapsed .head::after{content:"▸"}
+#todo.collapsed ul,#todo.collapsed .sub{display:none}
+#todo .lv{background:var(--accent);color:#fff;font-weight:800;font-size:11px;padding:3px 8px;border-radius:99px;white-space:nowrap}
+#todo .name{font-weight:800;font-size:14px;line-height:1.2;flex:1}
+#todo .cnt{color:var(--accent);font-weight:800;font-size:12px}
+#todo .sub{font-size:11px;color:var(--muted);margin:4px 0 2px;font-weight:600}
+#todo ul{list-style:none;margin:0;padding:0}
+#todo li{display:flex;gap:8px;align-items:flex-start;padding:5px 0;border-top:1px dashed #dfe6ef;line-height:1.3}
+#todo li .box{flex:none;width:18px;height:18px;border:2px solid #8aa0bb;border-radius:5px;display:grid;place-items:center;font-size:11px;color:#fff;margin-top:1px;font-weight:800}
+#todo li.done .box{background:var(--ok);border-color:var(--ok)}
+#todo li.done .t{text-decoration:line-through;color:#8a97a8}
+#todo li.locked{opacity:.45}
+#todo li.locked .box{font-size:9px;border-style:dashed}
+#todo li.pop{animation:pop .6s}
+@keyframes pop{0%{transform:scale(1)}40%{transform:scale(1.06);background:#e7f8ee}100%{transform:scale(1)}}
+@media (max-height:440px){#todo{font-size:11.5px;padding:7px 9px 5px}#todo li{padding:2px 0}#todo .name{font-size:12.5px}}
+
+#toast{position:absolute;left:50%;top:calc(18% + var(--st));transform:translateX(-50%);background:rgba(31,42,68,.92);color:#fff;
+  padding:10px 18px;border-radius:14px;font-weight:600;font-size:15px;max-width:min(480px,80vw);text-align:center;animation:fadeio 2.8s forwards}
+@keyframes fadeio{0%{opacity:0;transform:translate(-50%,8px)}10%{opacity:1;transform:translate(-50%,0)}80%{opacity:1}100%{opacity:0}}
+#banner{position:absolute;left:50%;top:34%;transform:translate(-50%,-50%);text-align:center;color:#fff;
+  text-shadow:0 3px 0 rgba(20,40,80,.35),0 6px 24px rgba(20,40,80,.4);animation:banner 3s forwards}
+#banner small{display:block;font-size:clamp(14px,3vw,20px);font-weight:600;letter-spacing:.12em;text-transform:uppercase}
+#banner b{display:block;font-size:clamp(28px,7vw,56px);font-weight:800}
+@keyframes banner{0%{opacity:0;transform:translate(-50%,-30%) scale(.9)}12%{opacity:1;transform:translate(-50%,-50%) scale(1)}80%{opacity:1}100%{opacity:0}}
+
+.joy{position:absolute;bottom:calc(22px + var(--sb));width:var(--joy);height:var(--joy);border-radius:50%;
+  background:rgba(255,255,255,.28);border:3px solid rgba(255,255,255,.8);box-shadow:0 4px 14px rgba(0,0,0,.15);
+  touch-action:none;pointer-events:auto;transition:opacity .2s}
+#joyL{left:calc(22px + var(--sl))}
+#joyR{right:calc(22px + var(--sr))}
+.joy span{position:absolute;left:50%;top:-24px;transform:translateX(-50%);white-space:nowrap;color:#fff;font-size:12px;font-weight:700;text-shadow:0 1px 3px rgba(0,0,0,.5)}
+.knob{position:absolute;left:50%;top:50%;width:44%;height:44%;border-radius:50%;background:rgba(255,255,255,.95);
+  transform:translate(-50%,-50%);box-shadow:0 3px 8px rgba(0,0,0,.25);pointer-events:none}
+body.talking .joy{opacity:0;pointer-events:none}
+
+#actBtn{position:absolute;right:calc(22px + var(--sr));bottom:calc(22px + var(--joy) + 34px + var(--sb));pointer-events:auto;touch-action:none;
+  display:flex;align-items:center;gap:8px;max-width:min(260px,60vw);border:none;border-radius:99px;padding:10px 16px 10px 10px;
+  background:#fff;color:var(--ink);font-weight:800;font-size:14px;box-shadow:0 6px 18px rgba(20,40,80,.3);text-align:left;line-height:1.2}
+#actBtn .ic{flex:none;width:38px;height:38px;border-radius:50%;background:#e9eef5;display:grid;place-items:center;font-size:20px}
+#actBtn.rel{background:#ffd54a}
+#actBtn.rel .ic{background:#fff3c2;animation:pulse 1s infinite}
+#actBtn:active{transform:scale(.96)}
+@keyframes pulse{50%{transform:scale(1.12)}}
+
+#progress{position:absolute;left:50%;top:40%;transform:translate(-50%,-50%);background:#fff;border-radius:18px;padding:14px 18px;
+  width:min(340px,80vw);text-align:center;box-shadow:0 10px 30px rgba(20,40,80,.3)}
+#pTitle{font-weight:800}
+.bar{height:14px;background:#e4ebf3;border-radius:99px;overflow:hidden;margin:10px 0 6px}
+.bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#4fc3f7,var(--accent));border-radius:99px}
+#pHint{font-size:12.5px;color:var(--muted)}
+#pHint.blink{animation:blink 1s infinite;color:#d9822b;font-weight:700}
+@keyframes blink{50%{opacity:.35}}
+
+#dialog{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(16px + var(--sb));width:min(680px,calc(100vw - 32px));
+  background:#fff;border-radius:18px;padding:12px 18px 10px;box-shadow:0 10px 30px rgba(20,40,80,.3);
+  border-left:8px solid var(--c,#2f8fd8);pointer-events:auto;cursor:pointer}
+#dlgWho{font-weight:800;color:var(--c,#2f8fd8);font-size:14px;margin-bottom:4px}
+#dlgTxt{font-size:16px;line-height:1.45;min-height:2.9em}
+#dialog .next{font-size:11px;color:var(--muted);text-align:right;margin-top:4px}
+
+/* ---------- Screens ---------- */
+.screen{position:fixed;inset:0;z-index:10;display:flex;align-items:center;justify-content:center;padding:16px;overflow:auto;
+  background:rgba(20,40,80,.5);-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px);touch-action:pan-y}
+.card{background:#fff;border-radius:24px;padding:24px 26px;max-width:540px;width:100%;text-align:center;box-shadow:0 20px 60px rgba(10,20,50,.35);margin:auto}
+.logo{display:inline-block;background:var(--ink);color:#fff;font-weight:800;letter-spacing:.3em;font-size:12px;padding:5px 12px 5px 16px;border-radius:99px}
+.card h1{font-size:clamp(30px,7vw,44px);margin:10px 0 4px;color:var(--accent)}
+.card h2{margin:6px 0;font-size:clamp(24px,5vw,32px)}
+.lead{color:#3b4762;line-height:1.5;margin:6px 0 14px}
+.card label{display:block;font-weight:700;font-size:13px;color:var(--muted);margin-bottom:4px}
+#nameInput{width:min(280px,100%);font:inherit;font-size:18px;font-weight:700;text-align:center;padding:10px 14px;border:2px solid #cfd9e6;border-radius:14px;
+  outline:none;-webkit-user-select:text;user-select:text;color:var(--ink)}
+#nameInput:focus{border-color:var(--accent)}
+.controls{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:16px 0;text-align:left;font-size:13px;line-height:1.6}
+.controls>div{background:#f2f6fb;border-radius:14px;padding:10px 12px}
+@media (max-width:420px){.controls{grid-template-columns:1fr}}
+.big{border:none;background:var(--accent);color:#fff;font-weight:800;font-size:18px;padding:14px 26px;border-radius:16px;box-shadow:0 6px 0 #1f6aa6}
+.big:active{transform:translateY(3px);box-shadow:0 3px 0 #1f6aa6}
+.big:disabled{opacity:.6;cursor:wait}
+.big-emoji{font-size:54px}
+.ld-name{font-weight:800;color:var(--accent)}
+.ld-stats{background:#f2f6fb;border-radius:12px;padding:8px;margin:10px 0 18px}
+
+/* ---------- Certificate ---------- */
+#cert{background:radial-gradient(circle at 50% 30%,#2d4a7c,#13213d)}
+.cert-wrap{display:flex;flex-direction:column;align-items:center;gap:16px;margin:auto}
+.cert{width:min(820px,94vw);aspect-ratio:1.414;background:#fffdf5;padding:clamp(8px,1.6vw,16px);border-radius:6px;
+  box-shadow:0 20px 60px rgba(0,0,0,.45);-webkit-print-color-adjust:exact;print-color-adjust:exact;animation:certIn .8s cubic-bezier(.2,1.4,.4,1)}
+@keyframes certIn{from{transform:scale(.6) rotate(-4deg);opacity:0}}
+.cert-inner{height:100%;border:clamp(4px,.7vw,7px) double var(--gold);display:flex;flex-direction:column;align-items:center;justify-content:center;
+  text-align:center;gap:clamp(2px,.8vw,8px);padding:clamp(12px,3vw,34px);
+  background:radial-gradient(circle at 50% 0%,rgba(201,162,39,.12),transparent 60%),repeating-linear-gradient(45deg,rgba(201,162,39,.04) 0 2px,transparent 2px 12px)}
+.cert-company{letter-spacing:.35em;font-weight:800;color:#2f5fa8;font-size:clamp(10px,1.6vw,15px)}
+.cert-title{font-weight:800;font-size:clamp(28px,6.5vw,60px);color:#b8860b;letter-spacing:.08em;line-height:1.1}
+.cert-sub{font-weight:800;font-size:clamp(13px,2.8vw,26px);color:var(--ink);text-transform:uppercase;letter-spacing:.04em}
+.cert-to{font-size:clamp(11px,1.6vw,15px);color:var(--muted);margin-top:clamp(2px,1vw,10px)}
+.cert-name{font-family:"Dancing Script",cursive;font-size:clamp(32px,7.5vw,68px);color:#1f3f7a;border-bottom:2px solid var(--gold);padding:0 .6em;line-height:1.25}
+.cert-desc{font-size:clamp(10.5px,1.6vw,15px);max-width:82%;color:#445;line-height:1.5}
+.cert-foot{display:flex;justify-content:space-between;align-items:flex-end;width:100%;margin-top:clamp(4px,1.5vw,14px);font-size:clamp(10px,1.4vw,13px);color:#445}
+.cert-foot .left{text-align:left;line-height:1.6}
+.seal{width:clamp(54px,10vw,96px);aspect-ratio:1;border-radius:50%;background:radial-gradient(circle at 35% 30%,#ffe9a3,#c9a227 70%);
+  display:grid;place-items:center;color:#fff;font-weight:800;font-size:clamp(18px,3.5vw,34px);box-shadow:0 0 0 3px #fffdf5,0 0 0 5px #c9a227;text-shadow:0 1px 2px rgba(120,80,0,.5);line-height:1}
+.seal small{display:block;font-size:.32em;letter-spacing:.1em}
+.sign{text-align:center;min-width:28%}
+.sig{font-family:"Dancing Script",cursive;font-size:clamp(22px,4vw,38px);color:#1f3f7a;line-height:1}
+.sign hr{border:none;border-top:1.5px solid #8a7a50;margin:2px 0 4px}
+.cert-btns{display:flex;gap:12px;flex-wrap:wrap;justify-content:center}
+.cert-btns .alt{background:#fff;color:var(--ink);box-shadow:0 6px 0 #b9c4d3}
+
+#confetti{position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:11}
+#confetti i{position:absolute;top:-24px;width:9px;height:14px;border-radius:2px;animation:fall linear forwards}
+@keyframes fall{to{transform:translate3d(var(--dx),112vh,0) rotate(var(--rot))}}
+
+@media print{
+  @page{size:landscape;margin:10mm}
+  html,body{background:#fff!important;overflow:visible;height:auto}
+  body>*{display:none!important}
+  #cert{display:flex!important;position:static;background:none!important;padding:0;backdrop-filter:none}
+  .cert{width:100%;box-shadow:none;animation:none}
+  .cert-btns{display:none!important}
+}
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+
+<div id="hud" class="hidden">
+  <div id="topLeft">
+    <div class="chip" id="timer">⏱ 00:00</div>
+    <div class="chip hidden" id="invCoffee"></div>
+    <div class="chip hidden" id="invPapers"></div>
+  </div>
+  <div id="todo">
+    <div class="head"><span class="lv" id="lvTag">Màn 1/3</span><span class="name" id="lvName"></span><span class="cnt" id="todoCount"></span></div>
+    <div class="sub">📋 Việc cần làm hôm nay · chạm để thu gọn</div>
+    <ul id="taskList"></ul>
+  </div>
+  <div id="toast" class="hidden"></div>
+  <div id="banner" class="hidden"><small id="bannerDay"></small><b id="bannerName"></b></div>
+  <div id="joyL" class="joy"><span>Di chuyển</span><div class="knob"></div></div>
+  <div id="joyR" class="joy"><span>Góc nhìn</span><div class="knob"></div></div>
+  <button id="actBtn" class="hidden"><span class="ic">✋</span><span id="actLabel"></span></button>
+  <div id="progress" class="hidden"><div id="pTitle"></div><div class="bar"><i id="pBar"></i></div><div id="pHint"></div></div>
+  <div id="dialog" class="hidden"><div id="dlgWho"></div><div id="dlgTxt"></div><div class="next">▼ Chạm hoặc nhấn E để tiếp tục</div></div>
+</div>
+
+<div id="start" class="screen">
+  <div class="card">
+    <div class="logo">LUCAS OMEGA</div>
+    <h1>Tuần Đầu Tiên</h1>
+    <p class="lead">Bạn là lập trình viên AI vừa được nhận vào làm tại <b>Lucas Omega</b>. Hãy khám phá công ty, làm quen đồng nghiệp và hoàn thành công việc trong 3 ngày để trở thành <b>Nhân viên xuất sắc của tuần</b>!</p>
+    <label for="nameInput">Tên của bạn</label>
+    <input id="nameInput" maxlength="20" value="Minh" autocomplete="off" spellcheck="false">
+    <div class="controls">
+      <div><b>📱 Điện thoại / máy tính bảng</b><br>Cần trái: di chuyển<br>Cần phải: xoay góc nhìn<br>Nút ✋: tương tác</div>
+      <div><b>💻 Máy tính</b><br>W A S D / mũi tên: di chuyển<br>Kéo chuột: xoay góc nhìn<br>E hoặc Space: tương tác</div>
+    </div>
+    <button id="startBtn" class="big" disabled>Đang tải... ⏳</button>
+  </div>
+</div>
+
+<div id="levelDone" class="screen hidden">
+  <div class="card">
+    <div class="big-emoji">🎉</div>
+    <h2 id="ldTitle"></h2>
+    <div class="ld-name" id="ldName"></div>
+    <p class="lead" id="ldText"></p>
+    <div class="ld-stats">⏱ Tổng thời gian: <b id="ldTime"></b></div>
+    <button id="ldBtn" class="big"></button>
+  </div>
+</div>
+
+<div id="cert" class="screen hidden">
+  <div class="cert-wrap">
+    <div class="cert">
+      <div class="cert-inner">
+        <div class="cert-company">LUCAS OMEGA</div>
+        <div class="cert-title">GIẤY KHEN</div>
+        <div class="cert-sub">Nhân Viên Xuất Sắc Của Tuần</div>
+        <div class="cert-to">Trân trọng trao tặng</div>
+        <div class="cert-name" id="certName">Minh</div>
+        <div class="cert-desc">Lập trình viên AI đã hoàn thành xuất sắc <b id="certTasks">18</b> nhiệm vụ trong tuần làm việc đầu tiên, góp phần vào thành công của buổi ra mắt sản phẩm <b>“Trợ lý AI học tập”</b>.</div>
+        <div class="cert-foot">
+          <div class="left">Ngày: <b id="certDate"></b><br>Thời gian hoàn thành: <b id="certTime"></b></div>
+          <div class="seal">★<small>TOP 1</small></div>
+          <div class="sign"><div class="sig">Hạnh</div><hr>Bà Hạnh – Giám đốc (CEO)</div>
+        </div>
+      </div>
+    </div>
+    <div class="cert-btns">
+      <button id="printBtn" class="big">🖨️ In / Lưu PDF</button>
+      <button id="againBtn" class="big alt">🔄 Chơi lại</button>
+    </div>
+  </div>
+</div>
+
+<div id="confetti"></div>
+
+<div id="loadErr" class="screen hidden">
+  <div class="card">
+    <h2>⚠️ Không tải được trò chơi</h2>
+    <p class="lead">Trò chơi cần kết nối Internet để tải thư viện 3D (Three.js). Hãy kiểm tra mạng rồi tải lại trang.</p>
+  </div>
+</div>
+
+<script>
+  setTimeout(function(){ if(!window.__gameReady){ document.getElementById('loadErr').classList.remove('hidden'); } }, 9000);
+</script>
+<script type="importmap">
+{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js" } }
+</script>
+<script type="module">
+import * as THREE from 'three';
+
+/* =====================================================================
+   1. TIỆN ÍCH
+   ===================================================================== */
+const COMPANY = "Lucas Omega";
+const $ = id => document.getElementById(id);
+const show = id => $(id).classList.remove('hidden');
+const hide = id => $(id).classList.add('hidden');
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const lerp = (a, b, t) => a + (b - a) * t;
+const pick = arr => arr[Math.floor(Math.random() * arr.length)];
+const hex = c => '#' + c.toString(16).padStart(6, '0');
+function lerpAngle(a, b, t) {
+  const TAU = Math.PI * 2;
+  const d = ((b - a + Math.PI) % TAU + TAU) % TAU - Math.PI;
+  return a + d * t;
+}
+const fmtClock = s => String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(Math.floor(s % 60)).padStart(2, '0');
+const fmtLong = s => `${Math.floor(s / 60)} phút ${Math.floor(s % 60)} giây`;
+
+/* =====================================================================
+   2. DỮ LIỆU: NHÂN VẬT & MÀN CHƠI
+   ===================================================================== */
+const NPCS = [
+  { id: 'lan',  name: 'Chị Thiên Hương',  role: 'Lễ tân',
+    look: { shirt: 0xe5677f, pants: 0x40364f, hair: 0x2b1a12, style: 'long', bangs: true },
+    pos: [0, 9.0, 0],
+    idle: ["Chúc em một ngày làm việc vui vẻ!", "Phòng Bếp ở bên trái khu làm việc, có máy pha cà phê đấy.", "Cần gì cứ ghé quầy lễ tân nhé!"] },
+  { id: 'hung', name: 'Anh Duy Anh', role: 'Quản lý',
+    look: { shirt: 0x3e6fb6, pants: 0x2f3646, hair: 0x1d1712, style: 'short', glasses: true },
+    pos: [16.5, 12.3, Math.PI], levelPos: { 3: [-4.4, -10.5, Math.PI / 2] },
+    idle: ["Cứ làm từng việc một, em nhé.", "Danh sách công việc ở góc phải màn hình đấy.", "Làm tốt lắm, cứ tiếp tục phát huy!"] },
+  { id: 'thao', name: 'Chị Phương Nhi', role: 'Nhân sự',
+    look: { shirt: 0x9a6bd0, pants: 0x3a3150, hair: 0x3a2418, style: 'bun', bangs: true },
+    pos: [-5, 10.95, 0],
+    idle: ["Có thắc mắc gì về chế độ nhân viên cứ hỏi chị nhé.", "Nhớ nghỉ giải lao đúng giờ nha em!", "Công ty mình có câu lạc bộ cầu lông vào thứ Bảy đấy."] },
+  { id: 'tuan', name: 'Đỗ Phúc', role: 'Lập trình viên',
+    look: { shirt: 0x45b46a, pants: 0x2f3a4f, hair: 0x2a1b10, style: 'short' },
+    pos: [-6.45, 2.7, Math.PI / 2],
+    idle: ["Code chạy được rồi... mà không hiểu sao nó chạy được!", "Trưa nay đi ăn phở không?", "Mình đang sửa lỗi, đợi xíu nha."] },
+  { id: 'vy',   name: 'Chị Bảo Nguyên',       role: 'Kỹ sư AI',
+    look: { shirt: 0xf2a33c, pants: 0x34405a, hair: 0x4a2c1a, style: 'pony', bangs: true },
+    pos: [11.45, -1.9, -Math.PI / 2],
+    idle: ["Dữ liệu sạch thì mô hình mới thông minh!", "Mình đang gắn nhãn dữ liệu, bận xíu nha.", "Bạn thử hỏi mô hình một câu Toán xem!"] },
+  { id: 'khoa', name: 'Anh Nguyên Huy', role: 'Kỹ sư hệ thống',
+    look: { shirt: 0x5a6474, pants: 0x2a2f38, hair: 0x15110e, style: 'short', glasses: true },
+    pos: [11.6, -9.6, 0.5],
+    idle: ["Phòng server lúc nào cũng phải mát mẻ.", "Đừng rút dây cắm nào trong này nhé!", "Máy chủ chạy ổn định là anh vui rồi."] },
+  { id: 'ngoc', name: 'Bà Hạnh',  role: 'Giám đốc (CEO)',
+    look: { shirt: 0xb23a48, pants: 0x2b2b35, hair: 0x8c8c8c, style: 'bun', glasses: true },
+    pos: [-13.5, -12.4, 0], levelPos: { 3: [4.4, -10.5, -Math.PI / 2] },
+    idle: ["Chào cháu. Làm việc chăm chỉ nhé!", "Lucas Omega luôn chào đón những người trẻ đầy nhiệt huyết.", "Bà rất tin vào nhóm AI của chúng ta."] },
+];
+const npcById = {};
+
+const ITEM = { coffee: { name: 'cà phê', icon: '☕' }, papers: { name: 'tài liệu', icon: '📄' } };
+
+const LEVELS = [
+  { name: "Ngày đầu tiên", day: "Thứ Hai", intro: "Hãy đến quầy lễ tân chào chị Thiên Hương nhé!",
+    outro: "Bạn đã làm quen với công ty và các đồng nghiệp. Một khởi đầu tuyệt vời!",
+    tasks: [
+      { id: 'a1', type: 'talk', npcs: ['lan'], text: "Chào chị Thiên Hương ở quầy lễ tân",
+        dialog: { lan: [
+          ['lan', "Xin chào! Em là {name}, lập trình viên AI mới đúng không? Chào mừng em đến với Lucas Omega!"],
+          ['me',  "Dạ em chào chị! Hôm nay là ngày đầu tiên em đi làm, em hơi hồi hộp ạ."],
+          ['lan', "Đừng lo nhé, mọi người ở đây thân thiện lắm. Đây là thẻ nhân viên của em."],
+          ['lan', "Giờ em vào gặp anh Duy Anh – quản lý nhóm AI. Phòng Quản lý nằm ở phía bên phải khu làm việc, cửa có biển tên."] ] } },
+      { id: 'a2', type: 'talk', npcs: ['hung'], requires: ['a1'], text: "Gặp anh Duy Anh ở phòng Quản lý",
+        dialog: { hung: [
+          ['hung', "A, {name} đến rồi! Anh là Duy Anh, quản lý nhóm AI. Rất vui được làm việc cùng em."],
+          ['me',   "Em chào anh Duy Anh! Em rất mong được học hỏi từ mọi người ạ."],
+          ['hung', "Bàn của em ở khu làm việc, có bảng tên của em đấy. Em ra mở máy tính và đăng nhập thử nhé."],
+          ['hung', "À, nhớ làm quen với Đỗ Phúc – cậu ấy ngồi cùng khu với em."] ] } },
+      { id: 'a3', type: 'use', obj: 'myPC', requires: ['a2'], text: "Tìm bàn của bạn và mở máy tính",
+        progress: "Đang khởi động máy tính... 💻", time: 2.2, effect: 'pcOn',
+        after: [['sys', "Đăng nhập thành công! Chào mừng {name} đến với hệ thống Lucas Omega. 🎉"]] },
+      { id: 'a4', type: 'talk', npcs: ['tuan'], requires: ['a2'], text: "Làm quen với Đỗ Phúc",
+        dialog: { tuan: [
+          ['tuan', "Ê, chào bạn! Mình là Đỗ Phúc, lập trình viên. Bạn là người mới hả?"],
+          ['me',   "Ừ, mình là {name}, lập trình viên AI mới. Rất vui được làm quen!"],
+          ['tuan', "Hay quá, nhóm mình đang cần thêm người! Có gì không biết cứ hỏi mình nhé."] ] } },
+    ] },
+
+  { name: "Bắt tay vào việc", day: "Thứ Tư", intro: "Hôm nay nhiều việc hơn rồi. Xem danh sách ở góc phải nhé!",
+    outro: "Mô hình AI đầu tiên của bạn đã chạy rất tốt. Cả nhóm đều ấn tượng!",
+    tasks: [
+      { id: 'b1', type: 'make', obj: 'coffee', item: 'coffee', amount: 1, text: "Pha một ly cà phê ở phòng Bếp" },
+      { id: 'b2', type: 'deliver', npcs: ['hung'], item: 'coffee', requires: ['b1'], text: "Mang cà phê cho anh Duy Anh",
+        dialog: { hung: [
+          ['me',   "Anh Duy Anh ơi, em pha cà phê cho anh nè!"],
+          ['hung', "Ồ, cảm ơn em nhiều! Đúng lúc anh đang buồn ngủ."],
+          ['hung', "Hôm nay em nhớ chạy thử mô hình AI đầu tiên nhé. Anh tin em làm được!"] ] } },
+      { id: 'b3', type: 'pickup', obj: 'printer', item: 'papers', amount: 1, text: "Lấy báo cáo nhập môn ở máy in",
+        progress: "Đang in báo cáo... 🖨️", time: 1.8 },
+      { id: 'b4', type: 'deliver', npcs: ['thao'], item: 'papers', requires: ['b3'], text: "Đưa báo cáo cho chị Phương Nhi (Nhân sự)",
+        dialog: { thao: [
+          ['me',   "Chị Phương Nhi ơi, em gửi chị bản báo cáo nhập môn ạ."],
+          ['thao', "Cảm ơn em! Để chị xem... Đầy đủ hết rồi."],
+          ['thao', "Từ giờ em chính thức là thành viên của Lucas Omega. Chúc mừng em nhé!"] ] } },
+      { id: 'b5', type: 'use', obj: 'myPC', text: "Chạy huấn luyện mô hình AI trên máy tính",
+        progress: "Đang huấn luyện mô hình AI... 🤖", time: 3, effect: 'training',
+        after: [['sys', "Huấn luyện xong! Độ chính xác của mô hình: 92%. 📈"]] },
+      { id: 'b6', type: 'talk', npcs: ['tuan', 'vy'], text: "Trao đổi về dự án với Đỗ Phúc và Chị Bảo Nguyên",
+        dialog: {
+          tuan: [
+            ['tuan', "Dự án mới của nhóm mình là một trợ lý AI giúp học sinh học bài đó."],
+            ['me',   "Nghe thú vị quá! Mình sẽ phụ trách phần nào?"],
+            ['tuan', "Bạn lo phần huấn luyện mô hình nhé. Hỏi Chị Bảo Nguyên thêm về dữ liệu nha!"] ],
+          vy: [
+            ['vy', "Chào {name}! Mình là Bảo Nguyên, kỹ sư AI, phụ trách dữ liệu."],
+            ['me', "Bảo Nguyên ơi, dữ liệu để huấn luyện mô hình lấy từ đâu vậy?"],
+            ['vy', "Từ sách giáo khoa và câu hỏi của học sinh. Mình làm sạch hết rồi, bạn cứ dùng nhé!"] ] } },
+    ] },
+
+  { name: "Ngày ra mắt sản phẩm", day: "Thứ Sáu", intro: "Hôm nay là ngày ra mắt sản phẩm. Cố lên nào!",
+    outro: "Buổi ra mắt thành công rực rỡ! Bà Hạnh có một món quà dành cho bạn...",
+    tasks: [
+      { id: 'c1', type: 'pickup', obj: 'printer', item: 'papers', amount: 3, text: "Lấy tài liệu thuyết trình ở máy in",
+        progress: "Đang in 3 bản tài liệu... 🖨️", time: 2.2 },
+      { id: 'c2', type: 'deliver', npcs: ['tuan', 'vy', 'khoa'], item: 'papers', requires: ['c1'], text: "Đưa tài liệu cho Đỗ Phúc, Chị Bảo Nguyên và anh Nguyên Huy",
+        dialog: {
+          tuan: [['tuan', "Tài liệu thuyết trình hả? Cảm ơn nhé, mình đọc ngay đây!"]],
+          vy:   [['vy',   "Tuyệt! Phần dữ liệu trình bày rõ ràng lắm. Cố lên nhé {name}!"]],
+          khoa: [['khoa', "Cảm ơn em. Anh sẽ xem kỹ phần cấu hình máy chủ."]] } },
+      { id: 'c3', type: 'make', obj: 'coffee', item: 'coffee', amount: 2, text: "Pha 2 ly cà phê" },
+      { id: 'c4', type: 'deliver', npcs: ['hung', 'ngoc'], item: 'coffee', requires: ['c3'], text: "Mang cà phê cho anh Duy Anh và bà Hạnh (phòng Họp)",
+        dialog: {
+          hung: [['hung', "Cảm ơn em! Lát nữa thuyết trình thật tự tin nhé."]],
+          ngoc: [['ngoc', "Ồ, cảm ơn cháu. Cà phê thơm quá! Bà rất mong chờ buổi thuyết trình hôm nay."]] } },
+      { id: 'c5', type: 'use', obj: 'serverPC', text: "Kiểm tra máy chủ AI ở phòng Server",
+        progress: "Đang kiểm tra máy chủ... 🖥️", time: 2.5, effect: 'serverOk',
+        after: [['sys', "Máy chủ hoạt động ổn định. Nhiệt độ: 24°C. ✅"]] },
+      { id: 'c6', type: 'talk', npcs: ['khoa'], requires: ['c5'], text: "Báo cáo với anh Nguyên Huy",
+        dialog: { khoa: [
+          ['me',   "Anh Nguyên Huy ơi, em kiểm tra máy chủ xong rồi, mọi thứ đều ổn ạ!"],
+          ['khoa', "Tốt lắm! Mô hình AI đã sẵn sàng cho buổi ra mắt. Em giỏi lắm!"] ] } },
+      { id: 'c7', type: 'use', obj: 'meetingScreen', text: "Chuẩn bị màn hình ở phòng Họp",
+        progress: "Đang kết nối màn hình... 📽️", time: 2, effect: 'screenOn',
+        after: [['sys', "Màn hình đã bật: «Trợ lý AI học tập – Lucas Omega»"]] },
+      { id: 'c8', type: 'talk', npcs: ['ngoc'], requires: ['c1', 'c2', 'c3', 'c4', 'c5', 'c6', 'c7'], text: "Thuyết trình sản phẩm cho bà Hạnh",
+        dialog: { ngoc: [
+          ['me',   "Kính chào bà Hạnh và mọi người. Hôm nay em xin giới thiệu trợ lý AI giúp học sinh học bài."],
+          ['me',   "Mô hình được huấn luyện từ dữ liệu sách giáo khoa và trả lời câu hỏi chỉ trong một giây ạ."],
+          ['ngoc', "Bà đã dùng thử rồi. Trả lời nhanh, chính xác và rất dễ hiểu!"],
+          ['hung', "Cả tuần nay {name} làm việc rất chăm chỉ đấy ạ."],
+          ['ngoc', "Mới một tuần mà cháu đã đóng góp rất nhiều. Lucas Omega tự hào có cháu!"] ] } },
+    ] },
+];
+const TOTAL_TASKS = LEVELS.reduce((s, L) => s + L.tasks.length, 0);
+
+/* =====================================================================
+   3. THREE.JS CƠ BẢN
+   ===================================================================== */
+const renderer = new THREE.WebGLRenderer({ canvas: $('game'), antialias: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0xbfe6ff);
+const camera = new THREE.PerspectiveCamera(55, innerWidth / innerHeight, 0.1, 200);
+addEventListener('resize', () => {
+  renderer.setSize(innerWidth, innerHeight);
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+});
+
+scene.add(new THREE.HemisphereLight(0xffffff, 0xb9ae95, 1.7));
+const sun = new THREE.DirectionalLight(0xfff3dd, 2.2);
+sun.position.set(14, 30, 12);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+Object.assign(sun.shadow.camera, { left: -27, right: 27, top: 23, bottom: -23, near: 1, far: 80 });
+sun.shadow.bias = -0.0004;
+sun.shadow.normalBias = 0.03;
+sun.shadow.camera.updateProjectionMatrix();
+scene.add(sun, sun.target);
+
+/* ---------- hàm tạo khối ---------- */
+const matCache = new Map();
+function M(c) {
+  if (!matCache.has(c)) matCache.set(c, new THREE.MeshLambertMaterial({ color: c }));
+  return matCache.get(c);
+}
+const BOXG = new THREE.BoxGeometry(1, 1, 1);
+const colliders = [];   // hộp va chạm (nhìn từ trên xuống)
+const wallMeshes = [];  // để camera không xuyên tường
+
+function addCol(x, z, w, d) {
+  colliders.push({ minX: x - w / 2, maxX: x + w / 2, minZ: z - d / 2, maxZ: z + d / 2 });
+}
+// y = đáy của khối
+function box(w, h, d, c, x, y, z, o = {}) {
+  const m = new THREE.Mesh(BOXG, o.mat || M(c));
+  m.scale.set(w, h, d);
+  m.position.set(x, y + h / 2, z);
+  m.castShadow = o.cast !== false;
+  m.receiveShadow = true;
+  (o.parent || scene).add(m);
+  if (o.collide) addCol(x, z, w, d);
+  return m;
+}
+function cyl(rt, rb, h, c, x, y, z, seg = 10, o = {}) {
+  const m = new THREE.Mesh(new THREE.CylinderGeometry(rt, rb, h, seg), o.mat || M(c));
+  m.position.set(x, y + h / 2, z);
+  m.castShadow = true; m.receiveShadow = true;
+  (o.parent || scene).add(m);
+  return m;
+}
+function floorRect(x1, z1, x2, z2, c, y = 0.01) {
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(x2 - x1, z2 - z1), M(c));
+  m.rotation.x = -Math.PI / 2;
+  m.position.set((x1 + x2) / 2, y, (z1 + z2) / 2);
+  m.receiveShadow = true;
+  scene.add(m);
+  return m;
+}
+
+/* ---------- chữ trên canvas ---------- */
+const FONT = '"Be Vietnam Pro", "Segoe UI", Arial, sans-serif';
+function roundRect(g, x, y, w, h, r) {
+  g.beginPath();
+  g.moveTo(x + r, y);
+  g.arcTo(x + w, y, x + w, y + h, r);
+  g.arcTo(x + w, y + h, x, y + h, r);
+  g.arcTo(x, y + h, x, y, r);
+  g.arcTo(x, y, x + w, y, r);
+  g.closePath();
+}
+function makeTextTexture(text, o = {}) {
+  const w = o.w || 512, h = o.h || 128;
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  const g = c.getContext('2d');
+  if (o.bg !== null) { g.fillStyle = o.bg || '#ffffff'; roundRect(g, 0, 0, w, h, o.radius ?? 28); g.fill(); }
+  g.fillStyle = o.fg || '#1f2a44';
+  g.textAlign = 'center'; g.textBaseline = 'middle';
+  let size = o.size || 60;
+  const fit = (t, s, weight) => {
+    g.font = `${weight} ${s}px ${FONT}`;
+    while (g.measureText(t).width > w * 0.9 && s > 10) { s -= 2; g.font = `${weight} ${s}px ${FONT}`; }
+  };
+  if (o.sub) {
+    fit(text, size, 800); g.fillText(text, w / 2, h * 0.38);
+    g.globalAlpha = 0.8; fit(o.sub, Math.round(size * 0.55), 600); g.fillText(o.sub, w / 2, h * 0.75);
+  } else {
+    fit(text, size, 800); g.fillText(text, w / 2, h / 2 + 2);
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 4;
+  return t;
+}
+function textPlane(text, w, h, o, x, y, z, rotY = 0) {
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h),
+    new THREE.MeshBasicMaterial({ map: makeTextTexture(text, o), transparent: true }));
+  m.position.set(x, y, z); m.rotation.y = rotY;
+  scene.add(m);
+  return m;
+}
+function textSprite(text, sub, width, o = {}) {
+  const tex = makeTextTexture(text, { ...o, sub });
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false }));
+  s.scale.set(width, width * (o.h || 128) / (o.w || 512), 1);
+  return s;
+}
+
+/* =====================================================================
+   4. XÂY VĂN PHÒNG
+   ===================================================================== */
+const WALL_H = 2.6, WALL_T = 0.25, WALL_C = 0xf3eee4;
+function wallSeg(x, z, w, d) {
+  wallMeshes.push(box(w, WALL_H, d, WALL_C, x, 0, z, { collide: true }));
+  box(w + 0.02, 0.07, d + 0.02, 0xcfc5b3, x, WALL_H, z, { cast: false });
+}
+function wallX(z, x1, x2, gaps = []) {        // tường chạy theo trục x
+  let cur = x1;
+  for (const [c, gw] of [...gaps].sort((a, b) => a[0] - b[0])) {
+    const a = c - gw / 2;
+    if (a - cur > 0.01) wallSeg((cur + a) / 2, z, a - cur, WALL_T);
+    cur = c + gw / 2;
+  }
+  if (x2 - cur > 0.01) wallSeg((cur + x2) / 2, z, x2 - cur, WALL_T);
+}
+function wallZ(x, z1, z2, gaps = []) {        // tường chạy theo trục z
+  let cur = z1;
+  for (const [c, gw] of [...gaps].sort((a, b) => a[0] - b[0])) {
+    const a = c - gw / 2;
+    if (a - cur > 0.01) wallSeg(x, (cur + a) / 2, WALL_T, a - cur);
+    cur = c + gw / 2;
+  }
+  if (z2 - cur > 0.01) wallSeg(x, (cur + z2) / 2, WALL_T, z2 - cur);
+}
+
+function chair(x, z, face, color = 0x3d4f6e) {   // face = hướng ghế quay mặt (+1 hoặc -1 theo z)
+  box(0.5, 0.08, 0.5, color, x, 0.42, z);
+  box(0.5, 0.55, 0.07, color, x, 0.5, z - face * 0.24);
+  cyl(0.04, 0.04, 0.42, 0x222222, x, 0, z, 6);
+  addCol(x, z - face * 0.02, 0.52, 0.56);
+}
+function desk(x, z, o = {}) {
+  const w = o.w || 2, d = o.d || 1, flip = !!o.flip, s = flip ? -1 : 1;
+  box(w, 0.06, d, o.top || 0xd9b98c, x, 0.7, z);
+  for (const dx of [-1, 1]) for (const dz of [-1, 1])
+    box(0.06, 0.7, 0.06, 0x6b5a48, x + dx * (w / 2 - 0.08), 0, z + dz * (d / 2 - 0.08), { cast: false });
+  addCol(x, z, w, d);
+  const mz = z - s * (d / 2 - 0.22);
+  box(0.1, 0.16, 0.1, 0x2a2a2e, x, 0.76, mz);
+  box(0.92, 0.56, 0.05, 0x2a2a2e, x, 0.9, mz);
+  const scr = new THREE.Mesh(new THREE.PlaneGeometry(0.84, 0.48), new THREE.MeshBasicMaterial({ color: 0x31435f }));
+  scr.position.set(x, 1.18, mz + s * 0.03);
+  scr.rotation.y = flip ? Math.PI : 0;
+  scene.add(scr);
+  box(0.5, 0.02, 0.16, 0x3b3f48, x, 0.76, z + s * 0.12, { cast: false });
+  if (o.divider) box(w, 0.45, 0.05, o.divider, x, 0.76, z - s * (d / 2 - 0.03));
+  if (o.chair !== false) chair(x, z + s * (d / 2 + 0.32), -s);
+  return { screen: scr };
+}
+function plant(x, z, s = 1) {
+  cyl(0.22 * s, 0.17 * s, 0.4 * s, 0xc8734a, x, 0, z, 8);
+  const leaf = new THREE.Mesh(new THREE.IcosahedronGeometry(0.42 * s, 0), M(0x4caf50));
+  leaf.position.set(x, 0.78 * s, z); leaf.castShadow = true; scene.add(leaf);
+  const l2 = new THREE.Mesh(new THREE.IcosahedronGeometry(0.3 * s, 0), M(0x5fc463));
+  l2.position.set(x + 0.1 * s, 1.15 * s, z - 0.05); l2.castShadow = true; scene.add(l2);
+  addCol(x, z, 0.46 * s, 0.46 * s);
+}
+// giá sách dựa vào tường; face = +1 nếu mặt giá quay về phía +z, -1 nếu quay về -z
+function shelf(x, z, w, d, face) {
+  box(w, 1.9, d, 0x8b5a3c, x, 0, z, { collide: true });
+  const cols = [0xe57373, 0x64b5f6, 0xffd54f, 0x81c784, 0xba68c8, 0xffffff];
+  for (const y of [0.35, 0.95, 1.5]) {
+    for (let i = 0; i < 6; i++) {
+      const off = -w / 2 + 0.25 + i * (w - 0.5) / 5;
+      box(0.16, 0.32 + (i % 3) * 0.04, 0.06, cols[(i + Math.round(y * 3)) % cols.length],
+        x + off, y, z + face * (d / 2 + 0.01), { cast: false });
+    }
+  }
+}
+function waterCooler(x, z) {
+  box(0.42, 1.0, 0.42, 0xe8eef5, x, 0, z, { collide: true });
+  cyl(0.16, 0.16, 0.42, 0x8fd0ff, x, 1.0, z, 10);
+}
+function windowPane(x, z, alongX) {
+  const m = new THREE.MeshBasicMaterial({ color: 0xaee0ff });
+  box(alongX ? 1.6 : 0.04, 1.15, alongX ? 0.04 : 1.6, 0, x, 1.0, z, { mat: m, cast: false });
+  box(alongX ? 1.7 : 0.05, 0.06, alongX ? 0.05 : 1.7, 0xffffff, x, 1.6, z, { cast: false });
+}
+
+const objects = {};       // các đồ vật tương tác được
+function addObj(id, label, point, marker, idle) {
+  objects[id] = { id, label, idle, point: new THREE.Vector3(point[0], 0, point[1]), marker: new THREE.Vector3(...marker) };
+}
+
+let myPC, serverDesk, meetingScreen, coffeeCup;
+const leds = [];
+
+function buildOffice() {
+  // mặt đất bên ngoài
+  floorRect(-100, -100, 100, 100, 0x9fd17f, 0);
+  // sàn từng phòng
+  floorRect(-20, -6, 20, 5, 0xc5cfdc);       // khu làm việc
+  floorRect(-7, 5, 7, 15, 0xeadfcd);         // sảnh
+  floorRect(-20, 5, -7, 15, 0xf1ece0);       // bếp
+  floorRect(7, 5, 13, 15, 0xd9d4e6);         // phòng in
+  floorRect(13, 5, 20, 15, 0xc9a77c);        // quản lý
+  floorRect(-20, -15, -7, -6, 0xb98b5e);     // CEO
+  floorRect(-7, -15, 7, -6, 0xbcd5c8);       // phòng họp
+  floorRect(7, -15, 20, -6, 0x6b7480);       // server
+  floorRect(-1.2, 10.6, 1.2, 15, 0xc9564a, 0.025);   // thảm đỏ sảnh
+  floorRect(-16, -13, -11, -9, 0x8e3b46, 0.025);     // thảm phòng CEO
+  floorRect(14.5, 7, 18.5, 10, 0x6d8fb8, 0.025);     // thảm phòng quản lý
+
+  // tường ngoài
+  wallX(-15, -20.125, 20.125);
+  wallX(15, -20.125, 20.125, [[0, 2.4]]);
+  wallZ(-20, -15, 15);
+  wallZ(20, -15, 15);
+  // cửa kính lối vào
+  const glass = new THREE.MeshLambertMaterial({ color: 0x9fd8ff, transparent: true, opacity: 0.45 });
+  wallMeshes.push(box(2.4, 2.4, 0.08, 0, 0, 0, 15, { mat: glass, collide: true, cast: false }));
+  box(0.06, 2.4, 0.1, 0x8a96a8, 0, 0, 15, { cast: false });
+  // tường trong
+  wallX(-6, -20, 20, [[-13.5, 2.4], [0, 3], [13.5, 2.4]]);
+  wallZ(-7, -15, -6); wallZ(7, -15, -6);
+  wallX(5, -20, 20, [[-13.5, 2.4], [0, 6], [10, 2.4], [16.5, 2.4]]);
+  wallZ(-7, 5, 15); wallZ(7, 5, 15); wallZ(13, 5, 15);
+
+  // cửa sổ
+  for (const z of [-12, -9, -3, 1]) windowPane(-19.86, z, false);
+  for (const z of [-3, 1, 8, 11]) windowPane(19.86, z, false);
+  for (const x of [-16, -10, -4, 4, 10]) windowPane(x, 14.86, true);
+  for (const x of [-17, -10, 10, 17]) windowPane(x, -14.86, true);
+
+  // biển tên phòng
+  const sign = (t, x, z, rot, col) => textPlane(t, 1.6, 0.4, { bg: col, fg: '#ffffff', size: 54 }, x, 2.15, z, rot);
+  sign("Phòng CEO", -11.5, -5.86, 0, '#8e3b46');
+  sign("Phòng Họp", 2.4, -5.86, 0, '#3f8f6f');
+  sign("Phòng Server", 15.5, -5.86, 0, '#4a5568');
+  sign("Phòng Bếp", -11.5, 4.86, Math.PI, '#d9822b');
+  sign("Phòng In", 8.0, 4.86, Math.PI, '#7b61b8');
+  sign("Quản lý", 18.6, 4.86, Math.PI, '#2f6fb0');
+  textPlane("Cùng AI kiến tạo tương lai 🚀", 4, 0.55, { bg: '#2f8fd8', fg: '#ffffff', size: 50, w: 1024, h: 140 }, 7.5, 1.7, -5.86, 0);
+
+  /* ----- SẢNH ----- */
+  box(4, 1.05, 1, 0x2f6fb0, 0, 0, 10, { collide: true });
+  box(4.3, 0.07, 1.3, 0xf4f1ea, 0, 1.05, 10);
+  textPlane("LUCAS OMEGA", 2.9, 0.52, { bg: '#2f6fb0', fg: '#ffffff', size: 76, w: 1024, h: 184 }, 0, 0.55, 10.51, 0);
+  box(0.6, 0.4, 0.05, 0x2a2a2e, -1.2, 1.12, 9.7);
+  desk(-5, 11.8, { w: 1.8, d: 0.9, flip: true, chair: false, top: 0xf4f1ea });
+  box(2.4, 0.42, 0.9, 0x6c9bd2, 5, 0, 13.9, { collide: true });
+  box(2.4, 0.5, 0.25, 0x5a88bf, 5, 0.42, 14.35);
+  box(1.0, 0.4, 0.6, 0xd9b98c, 5, 0, 12.7, { collide: true });
+  plant(-6.3, 14.3); plant(6.3, 6.0); plant(-6.3, 6.0, 0.9);
+
+  /* ----- BẾP ----- */
+  box(0.85, 0.9, 5, 0xd8d2c4, -19.45, 0, 8, { collide: true });
+  box(0.9, 0.07, 5.05, 0x8a7f72, -19.45, 0.9, 8);
+  box(0.45, 0.55, 0.5, 0x2f2f35, -19.55, 0.97, 8);            // máy pha cà phê
+  box(0.12, 0.08, 0.12, 0x555555, -19.3, 1.3, 8);
+  box(0.02, 0.07, 0.07, 0, -19.32, 1.38, 8.16, { mat: new THREE.MeshBasicMaterial({ color: 0xff4444 }), cast: false });
+  coffeeCup = cyl(0.07, 0.06, 0.14, 0xffffff, -19.25, 0.97, 8, 10);
+  coffeeCup.visible = false;
+  box(0.4, 0.06, 0.3, 0x9aa3ad, -19.45, 0.97, 6.6);             // bồn rửa
+  box(0.9, 2.0, 0.85, 0xf5f5f5, -19.4, 0, 12.5, { collide: true }); // tủ lạnh
+  box(0.05, 0.5, 0.05, 0x9aa3ad, -18.93, 1.2, 12.2);
+  box(1.8, 0.07, 1.2, 0xffffff, -13, 0.72, 10.5);
+  cyl(0.08, 0.2, 0.72, 0x8a8f99, -13, 0, 10.5, 8);
+  addCol(-13, 10.5, 1.8, 1.2);
+  for (const [sx, sz] of [[-13.6, 9.4], [-12.4, 9.4], [-13.6, 11.6], [-12.4, 11.6]]) {
+    cyl(0.2, 0.2, 0.08, 0xe57373, sx, 0.46, sz, 10); cyl(0.04, 0.04, 0.46, 0x555555, sx, 0, sz, 6); addCol(sx, sz, 0.4, 0.4);
+  }
+  for (let i = 0; i < 3; i++) {
+    const f = new THREE.Mesh(new THREE.IcosahedronGeometry(0.09, 0), M([0xff7043, 0xffca28, 0x66bb6a][i]));
+    f.position.set(-13.1 + i * 0.15, 0.88, 10.5 + (i % 2) * 0.1); scene.add(f);
+  }
+  waterCooler(-8, 14.3);
+  plant(-8, 6);
+  addObj('coffee', "Pha cà phê", [-18.4, 8], [-19.5, 2.0, 8], "Máy pha cà phê thơm lừng! Nhưng giờ chưa ai cần cà phê.");
+
+  /* ----- PHÒNG IN ----- */
+  box(1.2, 1.0, 0.8, 0xe7e7ea, 10, 0, 14.2, { collide: true });
+  box(1.0, 0.12, 0.6, 0x3b3f48, 10, 1.0, 14.25);
+  box(0.6, 0.03, 0.4, 0xffffff, 10, 0.75, 13.75, { cast: false });
+  box(0.1, 0.04, 0.1, 0, 10.4, 1.0, 13.85, { mat: new THREE.MeshBasicMaterial({ color: 0x4caf50 }), cast: false });
+  box(0.5, 1.8, 2.6, 0xb0a48f, 7.45, 0, 11, { collide: true });
+  for (const y of [0.4, 0.9, 1.4]) for (const zz of [10.2, 11, 11.8]) box(0.36, 0.18, 0.5, 0xffffff, 7.5, y, zz, { cast: false });
+  cyl(0.22, 0.18, 0.5, 0x4caf50, 12.4, 0, 5.8, 10); addCol(12.4, 5.8, 0.44, 0.44);
+  plant(12.4, 14.4, 0.9);
+  addObj('printer', "Dùng máy in", [10, 13.0], [10, 1.95, 14.2], "Máy in đang nghỉ. Chưa có gì cần in.");
+
+  /* ----- PHÒNG QUẢN LÝ ----- */
+  desk(16.5, 11, { w: 2.2, d: 1.1, chair: false, top: 0x8b5a3c });
+  shelf(16.5, 14.6, 2.4, 0.45, -1);
+  plant(19.3, 5.8); plant(13.7, 14.3, 0.9);
+
+  /* ----- KHU LÀM VIỆC ----- */
+  const deskColors = [0x8fb3d9, 0xa5d6a7, 0xffcc80];
+  let k = 0;
+  for (const z of [-3, 1.5]) for (const x of [-15, -10, -5, 5, 10, 15]) {
+    const d = desk(x, z, { divider: deskColors[k++ % 3] });
+    if (x === 5 && z === 1.5) myPC = d;
+  }
+  for (const [x, z] of [[-19.2, -5.2], [19.2, -5.2], [-19.2, 4.2], [19.2, 4.2]]) plant(x, z);
+  waterCooler(-3.3, -5.4);
+  addObj('myPC', "Dùng máy tính", [5, 3.05], [5, 1.8, 1.28], "Máy tính của bạn. Lúc này chưa cần dùng đến.");
+
+  /* ----- PHÒNG CEO ----- */
+  desk(-13.5, -11, { w: 2.8, d: 1.2, flip: true, chair: false, top: 0x5d3a24 });
+  cyl(0.08, 0.1, 0.3, 0xffc928, -14.6, 0.76, -10.8, 8);            // cúp
+  shelf(-13.5, -14.6, 3, 0.45, 1);
+  box(1, 0.45, 2.6, 0x7a4b8c, -19.3, 0, -10, { collide: true });     // sofa
+  box(0.25, 0.5, 2.6, 0x6a3f7a, -19.7, 0.45, -10);
+  plant(-8, -14.2); plant(-19.2, -6.8, 0.9);
+  textPlane("Chân dung", 1.2, 0.9, { bg: '#e8d9b5', fg: '#8b5a3c', size: 40, w: 256, h: 192, radius: 8 }, -19.86, 1.6, -13.3, Math.PI / 2);
+
+  /* ----- PHÒNG HỌP ----- */
+  box(6, 0.08, 2, 0xf4f1ea, 0, 0.72, -10.5);
+  for (const lx of [-2.6, 2.6]) for (const lz of [-11.2, -9.8]) box(0.08, 0.72, 0.08, 0x777777, lx, 0, lz, { cast: false });
+  addCol(0, -10.5, 6, 2);
+  for (const cx of [-2, 0, 2]) { chair(cx, -9.0, -1, 0x3f8f6f); chair(cx, -12.0, 1, 0x3f8f6f); }
+  box(3.2, 1.5, 0.1, 0x222228, 0, 0.9, -14.78);
+  meetingScreen = new THREE.Mesh(new THREE.PlaneGeometry(3.0, 1.32), new THREE.MeshBasicMaterial({ color: 0x1a1d24 }));
+  meetingScreen.position.set(0, 1.65, -14.72); scene.add(meetingScreen);
+  box(0.04, 1.1, 2.2, 0xffffff, -6.85, 0.9, -10.5, { cast: false });
+  textPlane("Kế hoạch ra mắt ✓", 2.0, 0.5, { bg: null, fg: '#2f6fb0', size: 56 }, -6.82, 1.6, -10.5, Math.PI / 2);
+  plant(6.2, -14.2, 0.9);
+  addObj('meetingScreen', "Bật màn hình", [0, -12.9], [0, 2.85, -14.6], "Màn hình phòng họp. Chưa đến giờ họp.");
+
+  /* ----- PHÒNG SERVER ----- */
+  for (const rx of [15.5, 18.5]) for (const rz of [-13.5, -12.2, -10.9, -9.6]) {
+    box(0.9, 2.1, 1.1, 0x2b3038, rx, 0, rz, { collide: true });
+    const fx = rx === 15.5 ? rx + 0.46 : rx - 0.46;
+    for (let i = 0; i < 4; i++) {
+      const led = box(0.02, 0.05, 0.08, 0, fx, 0.5 + i * 0.4, rz - 0.3 + (i % 2) * 0.2,
+        { mat: new THREE.MeshBasicMaterial({ color: i % 2 ? 0x4cff7a : 0x4cc3ff }), cast: false });
+      leds.push(led);
+    }
+  }
+  serverDesk = desk(9.5, -13.6, { w: 1.8, d: 0.9, top: 0x9aa3ad });
+  box(1.6, 0.4, 0.3, 0xe8eef5, 13.5, 2.0, -14.7, { cast: false });   // máy lạnh
+  addObj('serverPC', "Dùng máy chủ", [9.5, -11.9], [9.5, 1.95, -13.6], "Máy tính quản lý server. Chỉ dùng khi được giao việc nhé!");
+}
+
+/* =====================================================================
+   5. NHÂN VẬT LOW-POLY
+   ===================================================================== */
+function makeCharacter(look) {
+  const g = new THREE.Group();
+  const body = new THREE.Group(); g.add(body);
+  const skin = look.skin ?? 0xf2c9a1, shirt = look.shirt, pants = look.pants ?? 0x34405a, hair = look.hair ?? 0x2b1d14;
+  const P = { parent: body };
+  const legs = [], arms = [];
+  for (const sd of [-1, 1]) {
+    const lp = new THREE.Group(); lp.position.set(sd * 0.13, 0.8, 0); body.add(lp);
+    box(0.2, 0.72, 0.24, pants, 0, -0.72, 0, { parent: lp });
+    box(0.22, 0.1, 0.32, 0x2d2d33, 0, -0.8, 0.04, { parent: lp });
+    legs.push(lp);
+  }
+  box(0.58, 0.68, 0.34, shirt, 0, 0.78, 0, P);
+  box(0.16, 0.1, 0.16, skin, 0, 1.46, 0, P);
+  for (const sd of [-1, 1]) {
+    const ap = new THREE.Group(); ap.position.set(sd * 0.38, 1.4, 0); body.add(ap);
+    box(0.16, 0.58, 0.2, shirt, 0, -0.58, 0, { parent: ap });
+    box(0.15, 0.14, 0.17, skin, 0, -0.7, 0, { parent: ap });
+    arms.push(ap);
+  }
+  const head = new THREE.Group(); head.position.set(0, 1.56, 0); body.add(head);
+  const H = { parent: head };
+  box(0.5, 0.48, 0.46, skin, 0, 0, 0, H);
+  for (const sd of [-1, 1]) box(0.07, 0.09, 0.02, 0x222222, sd * 0.11, 0.2, 0.235, { ...H, cast: false });
+  box(0.14, 0.03, 0.02, 0xb5544a, 0, 0.09, 0.235, { ...H, cast: false });
+  box(0.54, 0.14, 0.5, hair, 0, 0.42, 0, H);
+  box(0.54, 0.32, 0.12, hair, 0, 0.14, -0.2, H);
+  if (look.bangs) box(0.54, 0.09, 0.07, hair, 0, 0.38, 0.22, H);
+  if (look.style === 'long') {
+    box(0.56, 0.6, 0.12, hair, 0, -0.14, -0.22, H);
+    for (const sd of [-1, 1]) box(0.06, 0.42, 0.36, hair, sd * 0.27, 0.02, -0.03, H);
+  } else if (look.style === 'bun') {
+    const bun = new THREE.Mesh(new THREE.IcosahedronGeometry(0.15, 0), M(hair));
+    bun.position.set(0, 0.58, -0.14); bun.castShadow = true; head.add(bun);
+  } else if (look.style === 'pony') {
+    box(0.14, 0.44, 0.12, hair, 0, -0.08, -0.3, H);
+  }
+  if (look.glasses) {
+    for (const sd of [-1, 1]) box(0.16, 0.11, 0.015, 0x111111, sd * 0.11, 0.16, 0.24, { ...H, cast: false });
+    box(0.08, 0.02, 0.015, 0x111111, 0, 0.22, 0.24, { ...H, cast: false });
+  }
+  if (look.badge) {
+    box(0.13, 0.17, 0.02, 0xffffff, 0.13, 1.0, 0.175, P);
+    box(0.03, 0.3, 0.01, 0xd84343, 0.08, 1.15, 0.172, { ...P, cast: false });
+  }
+  g.scale.setScalar(0.9);
+  scene.add(g);
+  return { group: g, body, legs, arms, head, phase: Math.random() * 6 };
+}
+function animChar(c, amt, dt, t, o = {}) {
+  const moving = amt > 0.05;
+  if (moving) c.phase += dt * (6 + 6 * amt);
+  const sw = moving ? Math.sin(c.phase) * 0.75 * clamp(amt + 0.25, 0, 1) : 0;
+  const k = 1 - Math.exp(-14 * dt);
+  c.legs[0].rotation.x = lerp(c.legs[0].rotation.x, sw, k);
+  c.legs[1].rotation.x = lerp(c.legs[1].rotation.x, -sw, k);
+  c.arms[0].rotation.x = lerp(c.arms[0].rotation.x, o.carryL ? -1.1 : -sw * 0.8, k);
+  c.arms[1].rotation.x = lerp(c.arms[1].rotation.x, o.carryR ? -1.1 : sw * 0.8, k);
+  c.body.position.y = moving ? Math.abs(Math.sin(c.phase)) * 0.05 : Math.sin(t * 2 + c.phase) * 0.012;
+  c.head.rotation.x = o.talk ? Math.sin(t * 9) * 0.07 : lerp(c.head.rotation.x, 0, k);
+}
+
+/* =====================================================================
+   6. ÂM THANH (Web Audio, không cần file)
+   ===================================================================== */
+let AC = null;
+function initAudio() {
+  try { AC = AC || new (window.AudioContext || window.webkitAudioContext)(); AC.resume && AC.resume(); } catch (e) { AC = null; }
+}
+function tone(f, d, type = 'sine', v = 0.12, w = 0) {
+  if (!AC) return;
+  const t = AC.currentTime + w;
+  const o = AC.createOscillator(), g = AC.createGain();
+  o.type = type; o.frequency.setValueAtTime(f, t);
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(v, t + 0.01);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+  o.connect(g); g.connect(AC.destination);
+  o.start(t); o.stop(t + d + 0.05);
+}
+const sfx = {
+  blip: () => tone(520 + Math.random() * 120, 0.06, 'square', 0.025),
+  click: () => tone(660, 0.05, 'square', 0.04),
+  small: () => tone(880, 0.14, 'triangle', 0.1),
+  no: () => tone(220, 0.15, 'sine', 0.08),
+  pour: () => tone(260 + Math.random() * 80, 0.08, 'sine', 0.03),
+  task: () => { tone(784, 0.12, 'triangle', 0.13); tone(1175, 0.25, 'triangle', 0.13, 0.1); },
+  level: () => [523, 659, 784, 1047].forEach((f, i) => tone(f, 0.3, 'triangle', 0.14, i * 0.13)),
+  fanfare: () => [523, 523, 523, 659, 784, 659, 784, 1047].forEach((f, i) => tone(f, 0.3, 'triangle', 0.14, i * 0.15)),
+};
+
+/* =====================================================================
+   7. ĐIỀU KHIỂN: 2 CẦN ĐIỀU KHIỂN + BÀN PHÍM + CHUỘT
+   ===================================================================== */
+class Joystick {
+  constructor(el) {
+    this.el = el; this.knob = el.querySelector('.knob');
+    this.x = 0; this.y = 0; this.id = null;
+    el.addEventListener('pointerdown', e => {
+      e.preventDefault();
+      if (this.id !== null) return;
+      this.id = e.pointerId;
+      try { el.setPointerCapture(e.pointerId); } catch (_) {}
+      this.move(e);
+    });
+    el.addEventListener('pointermove', e => { if (e.pointerId === this.id) this.move(e); });
+    const end = e => { if (e.pointerId === this.id) this.reset(); };
+    el.addEventListener('pointerup', end);
+    el.addEventListener('pointercancel', end);
+    el.addEventListener('lostpointercapture', end);
+  }
+  move(e) {
+    const r = this.el.getBoundingClientRect();
+    let dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height / 2);
+    const max = r.width / 2, len = Math.hypot(dx, dy);
+    if (len > max) { dx *= max / len; dy *= max / len; }
+    this.x = dx / max; this.y = dy / max;
+    this.knob.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))`;
+  }
+  reset() { this.id = null; this.x = this.y = 0; this.knob.style.transform = 'translate(-50%,-50%)'; }
+  get vec() { const l = Math.hypot(this.x, this.y); return l < 0.12 ? [0, 0] : [this.x, this.y]; }
+}
+const joyL = new Joystick($('joyL'));
+const joyR = new Joystick($('joyR'));
+
+const keys = new Set();
+let actionHeld = false;
+addEventListener('keydown', e => {
+  if (e.target && e.target.tagName === 'INPUT') return;
+  keys.add(e.code);
+  if (['KeyE', 'Space', 'Enter'].includes(e.code)) {
+    if (state === 'play') e.preventDefault();
+    if (!e.repeat) { actionHeld = true; onActionPress(); }
+  }
+  if (e.code.startsWith('Arrow') && state === 'play') e.preventDefault();
+});
+addEventListener('keyup', e => {
+  keys.delete(e.code);
+  if (['KeyE', 'Space', 'Enter'].includes(e.code)) actionHeld = false;
+});
+addEventListener('blur', () => { keys.clear(); actionHeld = false; joyL.reset(); joyR.reset(); });
+addEventListener('contextmenu', e => e.preventDefault());
+
+const actBtn = $('actBtn');
+actBtn.addEventListener('pointerdown', e => {
+  e.preventDefault();
+  try { actBtn.setPointerCapture(e.pointerId); } catch (_) {}
+  actionHeld = true; onActionPress();
+});
+for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) actBtn.addEventListener(ev, () => { actionHeld = false; });
+$('dialog').addEventListener('pointerdown', e => { e.preventDefault(); if (dlg.active) advanceDialog(); });
+$('todo').addEventListener('pointerdown', e => { e.preventDefault(); $('todo').classList.toggle('collapsed'); });
+
+// kéo trên màn hình (chuột hoặc ngón tay) để xoay camera
+let dragId = null, lastX = 0, lastY = 0;
+const canvas = $('game');
+canvas.addEventListener('pointerdown', e => {
+  if (dragId !== null) return;
+  dragId = e.pointerId; lastX = e.clientX; lastY = e.clientY;
+  try { canvas.setPointerCapture(e.pointerId); } catch (_) {}
+});
+canvas.addEventListener('pointermove', e => {
+  if (e.pointerId !== dragId) return;
+  camYaw -= (e.clientX - lastX) * 0.006;
+  camPitch = clamp(camPitch + (e.clientY - lastY) * 0.004, PITCH_MIN, PITCH_MAX);
+  lastX = e.clientX; lastY = e.clientY;
+});
+const endDrag = e => { if (e.pointerId === dragId) dragId = null; };
+canvas.addEventListener('pointerup', endDrag);
+canvas.addEventListener('pointercancel', endDrag);
+
+/* =====================================================================
+   8. TRẠNG THÁI TRÒ CHƠI
+   ===================================================================== */
+let state = 'start';          // start | play | levelDone | cert
+let playerName = 'Minh';
+let levelIdx = 0, tasks = [], levelEnding = false;
+let inv = { coffee: 0, papers: 0 };
+let elapsed = 0, time = 0;
+let camYaw = 0, camPitch = 0.75, snapCam = true;
+const PITCH_MIN = 0.12, PITCH_MAX = 1.25, CAM_DIST = 6.5;
+let cand = null;              // vật / người gần nhất có thể tương tác
+let activity = null;          // thanh tiến trình đang chạy
+const dlg = { active: false, lines: null, i: 0, shown: 0, full: '', onEnd: null, npc: null };
+
+const player = { pos: new THREE.Vector3(0, 0, 12.6), yaw: Math.PI, char: null };
+let heldCup, heldPapers, deskLabel = null;
+
+const T = id => tasks.find(t => t.id === id);
+const unlocked = t => (t.requires || []).every(r => T(r).done);
+const open = t => !t.done && unlocked(t);
+
+/* ---------- To-do list ---------- */
+function taskTotal(t) { return t.npcs ? t.npcs.length : (t.type === 'make' ? (t.amount || 1) : 1); }
+function taskCount(t) { return t.npcs ? t.doneSet.size : t.count; }
+function renderTodo(popId) {
+  const L = LEVELS[levelIdx];
+  $('lvTag').textContent = `Màn ${levelIdx + 1}/3`;
+  $('lvName').textContent = L.name;
+  $('todoCount').textContent = `${tasks.filter(t => t.done).length}/${tasks.length}`;
+  const ul = $('taskList'); ul.innerHTML = '';
+  for (const t of tasks) {
+    const li = document.createElement('li');
+    const lock = !t.done && !unlocked(t);
+    li.className = (t.done ? 'done' : '') + (lock ? ' locked' : '') + (t.id === popId ? ' pop' : '');
+    const total = taskTotal(t);
+    li.innerHTML = `<span class="box">${t.done ? '✓' : (lock ? '🔒' : '')}</span><span class="t"></span>`;
+    li.querySelector('.t').textContent = t.text + (total > 1 ? ` (${t.done ? total : taskCount(t)}/${total})` : '');
+    ul.appendChild(li);
+  }
+}
+function renderInv() {
+  const c = $('invCoffee'), p = $('invPapers');
+  c.classList.toggle('hidden', inv.coffee <= 0); c.textContent = `☕ Cà phê × ${inv.coffee}`;
+  p.classList.toggle('hidden', inv.papers <= 0); p.textContent = `📄 Tài liệu × ${inv.papers}`;
+  heldCup.visible = inv.coffee > 0;
+  heldPapers.visible = inv.papers > 0;
+}
+let toastTimer = 0;
+function toast(msg) {
+  const el = $('toast');
+  el.textContent = msg;
+  el.classList.remove('hidden');
+  el.style.animation = 'none'; void el.offsetHeight; el.style.animation = '';
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.add('hidden'), 2800);
+}
+function banner(day, name) {
+  const el = $('banner');
+  $('bannerDay').textContent = day; $('bannerName').textContent = name;
+  el.classList.remove('hidden');
+  el.style.animation = 'none'; void el.offsetHeight; el.style.animation = '';
+  setTimeout(() => el.classList.add('hidden'), 3000);
+}
+
+/* ---------- Hội thoại ---------- */
+const fmt = s => s.replaceAll('{name}', playerName);
+function speaker(id) {
+  if (id === 'me') return { name: playerName + ' (bạn)', color: '#2f8fd8' };
+  if (id === 'sys') return { name: '💻 Hệ thống', color: '#555e6b' };
+  const n = npcById[id];
+  return { name: `${n.name} · ${n.role}`, color: hex(n.look.shirt) };
+}
+function startDialog(lines, onEnd, npc) {
+  Object.assign(dlg, { active: true, lines, i: 0, onEnd, npc: npc || null });
+  show('dialog'); document.body.classList.add('talking');
+  joyL.reset(); joyR.reset();
+  showLine();
+}
+function showLine() {
+  const [who, txt] = dlg.lines[dlg.i];
+  const s = speaker(who);
+  $('dlgWho').textContent = s.name;
+  $('dialog').style.setProperty('--c', s.color);
+  dlg.full = fmt(txt); dlg.shown = 0;
+  $('dlgTxt').textContent = '';
+  sfx.blip();
+}
+function advanceDialog() {
+  if (dlg.shown < dlg.full.length) { dlg.shown = dlg.full.length; $('dlgTxt').textContent = dlg.full; return; }
+  dlg.i++;
+  if (dlg.i >= dlg.lines.length) {
+    dlg.active = false;
+    hide('dialog'); document.body.classList.remove('talking');
+    const f = dlg.onEnd; dlg.onEnd = null; dlg.npc = null;
+    if (f) f();
+  } else showLine();
+}
+
+/* ---------- Thanh tiến trình (mở máy, pha cà phê, in...) ---------- */
+function startActivity(a) {
+  activity = { ...a, t: 0, pourT: 0 };
+  $('pTitle').textContent = a.title;
+  $('pHint').textContent = a.hint || '';
+  $('pBar').style.width = '0%';
+  show('progress');
+  if (a.obj.id === 'coffee') coffeeCup.visible = true;
+  joyL.reset();
+  sfx.click();
+}
+
+/* ---------- Nhiệm vụ ---------- */
+function npcTask(npc) {
+  for (const t of tasks) if (open(t) && t.type === 'deliver' && t.npcs.includes(npc.id) && !t.doneSet.has(npc.id) && inv[t.item] > 0) return t;
+  for (const t of tasks) if (open(t) && t.type === 'talk' && t.npcs.includes(npc.id) && !t.doneSet.has(npc.id)) return t;
+  return null;
+}
+function objTask(o) {
+  for (const t of tasks) if (open(t) && t.obj === o.id) return t;
+  return null;
+}
+function labelFor(c) {
+  if (c.kind === 'npc') {
+    const t = npcTask(c.ref);
+    if (t && t.type === 'deliver') return { text: `Đưa ${ITEM[t.item].name} cho ${c.ref.name}`, rel: true };
+    return { text: `Nói chuyện với ${c.ref.name}`, rel: !!t };
+  }
+  const t = objTask(c.ref);
+  return { text: c.ref.label, rel: !!t };
+}
+function completeTask(t) {
+  t.done = true;
+  sfx.task();
+  renderTodo(t.id);
+  toast('✔ ' + t.text);
+  if (!levelEnding && tasks.every(x => x.done)) {
+    levelEnding = true;
+    setTimeout(showLevelDone, 1200);
+  }
+}
+function progressTask(t) { sfx.small(); renderTodo(t.id); }
+
+const EFFECTS = {
+  pcOn() {
+    myPC.screen.material.map = makeTextTexture(`Xin chào, ${playerName}!`, { w: 512, h: 292, bg: '#2f8fd8', fg: '#fff', size: 46, sub: 'Lucas Omega OS', radius: 0 });
+    myPC.screen.material.color.set(0xffffff); myPC.screen.material.needsUpdate = true;
+  },
+  training() {
+    myPC.screen.material.map = makeTextTexture('Huấn luyện: 92% ✓', { w: 512, h: 292, bg: '#2e9d5b', fg: '#fff', size: 46, sub: 'Mô hình AI', radius: 0 });
+    myPC.screen.material.color.set(0xffffff); myPC.screen.material.needsUpdate = true;
+  },
+  serverOk() {
+    serverDesk.screen.material.map = makeTextTexture('SERVER OK ✓', { w: 512, h: 292, bg: '#1b5e20', fg: '#b9f6ca', size: 56, sub: '24°C', radius: 0 });
+    serverDesk.screen.material.color.set(0xffffff); serverDesk.screen.material.needsUpdate = true;
+  },
+  screenOn() {
+    meetingScreen.material.map = makeTextTexture('Trợ lý AI học tập', { w: 1024, h: 450, bg: '#1e88e5', fg: '#fff', size: 96, sub: 'Lucas Omega · Ra mắt sản phẩm', radius: 0 });
+    meetingScreen.material.color.set(0xffffff); meetingScreen.material.needsUpdate = true;
+  },
+};
+
+function interact(c) {
+  if (c.kind === 'npc') {
+    const npc = c.ref, t = npcTask(npc);
+    if (t) {
+      startDialog(t.dialog[npc.id], () => {
+        if (t.type === 'deliver') { inv[t.item]--; renderInv(); }
+        t.doneSet.add(npc.id);
+        if (t.doneSet.size >= t.npcs.length) completeTask(t); else progressTask(t);
+      }, npc);
+    } else {
+      startDialog([[npc.id, pick(npc.idle)]], null, npc);
+    }
+    return;
+  }
+  const o = c.ref, t = objTask(o);
+  if (!t) { toast(o.idle); sfx.no(); return; }
+  if (t.type === 'use') {
+    startActivity({ title: t.progress, time: t.time || 2, obj: o, onDone: () => {
+      if (t.effect) EFFECTS[t.effect]();
+      if (t.after) startDialog(t.after, () => completeTask(t)); else completeTask(t);
+    } });
+  } else if (t.type === 'make') {
+    startActivity({ title: 'Đang pha cà phê... ☕', hint: 'Giữ nút ✋ (hoặc phím E) để pha', time: 2.2, hold: true, obj: o, onDone: () => {
+      inv[t.item]++; t.count++; renderInv();
+      if (t.count >= t.amount) completeTask(t);
+      else { progressTask(t); toast(`Đã pha ${t.count}/${t.amount} ly. Pha thêm ly nữa nhé!`); }
+    } });
+  } else if (t.type === 'pickup') {
+    startActivity({ title: t.progress, time: t.time || 1.6, obj: o, onDone: () => {
+      inv[t.item] += t.amount; renderInv();
+      completeTask(t);
+      toast(`Đã lấy ${t.amount} bản ${ITEM[t.item].name} ${ITEM[t.item].icon}`);
+    } });
+  }
+}
+
+function onActionPress() {
+  if (state !== 'play') return;
+  initAudio();
+  if (dlg.active) { advanceDialog(); return; }
+  if (activity) return;
+  if (cand) interact(cand);
+}
+
+/* ---------- Màn chơi ---------- */
+function startLevel(i) {
+  levelIdx = i; levelEnding = false;
+  const L = LEVELS[i];
+  tasks = L.tasks.map(t => ({ ...t, done: false, doneSet: new Set(), count: 0 }));
+  inv = { coffee: 0, papers: 0 };
+  renderInv();
+  for (const n of NPCS) {
+    const p = (n.levelPos && n.levelPos[i + 1]) || n.pos;
+    n.p.set(p[0], 0, p[1]);
+    n.baseYaw = n.yaw = p[2];
+    n.char.group.position.copy(n.p);
+  }
+  player.pos.set(0, 0, 12.6); player.yaw = Math.PI;
+  camYaw = 0; camPitch = 0.75; snapCam = true;
+  renderTodo();
+  if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+  state = 'play';
+  show('hud');
+  banner(`${L.day} · Màn ${i + 1}/3`, L.name);
+  setTimeout(() => { if (state === 'play' && levelIdx === i) toast(L.intro); }, 2600);
+}
+function showLevelDone() {
+  state = 'levelDone';
+  joyL.reset(); joyR.reset(); actionHeld = false;
+  const L = LEVELS[levelIdx];
+  $('ldTitle').textContent = `Hoàn thành Màn ${levelIdx + 1}!`;
+  $('ldName').textContent = `${L.day} – ${L.name}`;
+  $('ldText').textContent = L.outro;
+  $('ldTime').textContent = fmtLong(elapsed);
+  $('ldBtn').textContent = levelIdx < LEVELS.length - 1 ? 'Sang ngày tiếp theo ➜' : 'Nhận giấy khen 🏆';
+  hide('hud');
+  show('levelDone');
+  sfx.level();
+}
+$('ldBtn').addEventListener('click', () => {
+  hide('levelDone');
+  if (levelIdx < LEVELS.length - 1) startLevel(levelIdx + 1);
+  else showCert();
+});
+function showCert() {
+  state = 'cert';
+  $('certName').textContent = playerName;
+  $('certDate').textContent = new Date().toLocaleDateString('vi-VN');
+  $('certTime').textContent = fmtLong(elapsed);
+  $('certTasks').textContent = TOTAL_TASKS;
+  show('cert');
+  confetti();
+  sfx.fanfare();
+}
+function confetti() {
+  const wrap = $('confetti'); wrap.innerHTML = '';
+  const cols = ['#ffd54a', '#ff6b6b', '#4fc3f7', '#81c784', '#ba68c8', '#ffffff'];
+  for (let i = 0; i < 140; i++) {
+    const p = document.createElement('i');
+    p.style.left = Math.random() * 100 + 'vw';
+    p.style.background = pick(cols);
+    p.style.setProperty('--dx', (Math.random() * 30 - 15) + 'vw');
+    p.style.setProperty('--rot', (Math.random() * 1080 - 540) + 'deg');
+    p.style.animationDuration = (2.6 + Math.random() * 2.8) + 's';
+    p.style.animationDelay = (Math.random() * 1.2) + 's';
+    wrap.appendChild(p);
+  }
+  setTimeout(() => { wrap.innerHTML = ''; }, 7000);
+}
+$('printBtn').addEventListener('click', () => window.print());
+$('againBtn').addEventListener('click', () => location.reload());
+
+function startGame() {
+  if ($('startBtn').disabled || state !== 'start') return;
+  playerName = ($('nameInput').value.trim() || 'Minh').slice(0, 20);
+  initAudio();
+  hide('start');
+  deskLabel = textSprite(`Bàn của ${playerName}`, null, 1.7, { bg: '#2f8fd8', fg: '#ffffff', size: 56 });
+  deskLabel.position.set(5, 2.45, 1.5);
+  scene.add(deskLabel);
+  elapsed = 0;
+  startLevel(0);
+}
+$('startBtn').addEventListener('click', startGame);
+$('nameInput').addEventListener('keydown', e => { if (e.key === 'Enter') startGame(); });
+
+/* =====================================================================
+   9. VA CHẠM, CAMERA, VÒNG LẶP
+   ===================================================================== */
+function resolveCollisions(p, r) {
+  for (let iter = 0; iter < 2; iter++) {
+    for (const c of colliders) {
+      const cx = clamp(p.x, c.minX, c.maxX), cz = clamp(p.z, c.minZ, c.maxZ);
+      const dx = p.x - cx, dz = p.z - cz, d2 = dx * dx + dz * dz;
+      if (d2 >= r * r) continue;
+      if (d2 > 1e-8) {
+        const d = Math.sqrt(d2);
+        p.x += dx / d * (r - d); p.z += dz / d * (r - d);
+      } else {            // tâm đã lọt vào trong hộp: đẩy ra cạnh gần nhất
+        const pen = [p.x - c.minX + r, c.maxX - p.x + r, p.z - c.minZ + r, c.maxZ - p.z + r];
+        const m = pen.indexOf(Math.min(...pen));
+        if (m === 0) p.x -= pen[0]; else if (m === 1) p.x += pen[1]; else if (m === 2) p.z -= pen[2]; else p.z += pen[3];
+      }
+    }
+    for (const n of NPCS) {
+      const dx = p.x - n.p.x, dz = p.z - n.p.z, d = Math.hypot(dx, dz), min = r + 0.4;
+      if (d < min && d > 1e-6) { p.x += dx / d * (min - d); p.z += dz / d * (min - d); }
+    }
+  }
+}
+
+const ray = new THREE.Raycaster();
+const camTarget = new THREE.Vector3(), camDir = new THREE.Vector3(), camWant = new THREE.Vector3();
+function updateCamera(dt) {
+  if (state === 'start') {
+    const a = time * 0.08;
+    camera.position.set(Math.sin(a) * 24, 17, Math.cos(a) * 20);
+    camera.lookAt(0, 0, 0);
+    return;
+  }
+  camTarget.set(player.pos.x, 1.35, player.pos.z);
+  camDir.set(Math.sin(camYaw) * Math.cos(camPitch), Math.sin(camPitch), Math.cos(camYaw) * Math.cos(camPitch));
+  let dist = CAM_DIST;
+  ray.set(camTarget, camDir); ray.far = dist;
+  const hits = ray.intersectObjects(wallMeshes, false);
+  if (hits.length) dist = Math.max(1.0, hits[0].distance - 0.3);
+  camWant.copy(camTarget).addScaledVector(camDir, dist);
+  if (snapCam) { camera.position.copy(camWant); snapCam = false; }
+  else camera.position.lerp(camWant, 1 - Math.exp(-14 * dt));
+  camera.lookAt(camTarget);
+}
+
+const markerGeo = new THREE.ConeGeometry(0.22, 0.45, 4);
+const markerMat = new THREE.MeshBasicMaterial({ color: 0xffc83d });
+const markers = [];
+function updateMarkers() {
+  const pts = [];
+  if (state === 'play') for (const t of tasks) {
+    if (!open(t)) continue;
+    if (t.npcs) {
+      if (t.type === 'deliver' && inv[t.item] <= 0) continue;
+      for (const id of t.npcs) if (!t.doneSet.has(id)) { const n = npcById[id]; pts.push([n.p.x, 2.75, n.p.z]); }
+    } else pts.push(objects[t.obj].marker.toArray());
+  }
+  markers.forEach((m, i) => {
+    const p = pts[i];
+    m.visible = !!p;
+    if (p) { m.position.set(p[0], p[1] + Math.sin(time * 4 + i) * 0.12, p[2]); m.rotation.y = time * 2; }
+  });
+}
+
+let lastBtn = null, lastRel = null, ledT = 0;
+function update(dt) {
+  if (state === 'play') { elapsed += dt; $('timer').textContent = '⏱ ' + fmtClock(elapsed); }
+  const canMove = state === 'play' && !dlg.active && !activity;
+
+  // --- xoay camera bằng cần phải ---
+  if (state === 'play') {
+    const [rx, ry] = joyR.vec;
+    camYaw -= rx * 2.6 * dt;
+    camPitch = clamp(camPitch + ry * 1.6 * dt, PITCH_MIN, PITCH_MAX);
+  }
+
+  // --- di chuyển bằng cần trái / bàn phím ---
+  let ix = 0, iy = 0;
+  if (canMove) {
+    [ix, iy] = joyL.vec;
+    if (keys.has('KeyW') || keys.has('ArrowUp')) iy -= 1;
+    if (keys.has('KeyS') || keys.has('ArrowDown')) iy += 1;
+    if (keys.has('KeyA') || keys.has('ArrowLeft')) ix -= 1;
+    if (keys.has('KeyD') || keys.has('ArrowRight')) ix += 1;
+    const l = Math.hypot(ix, iy); if (l > 1) { ix /= l; iy /= l; }
+  }
+  const fx = -Math.sin(camYaw), fz = -Math.cos(camYaw);   // hướng "tiến" theo camera
+  const rxv = Math.cos(camYaw), rzv = -Math.sin(camYaw);  // hướng "phải"
+  const mx = rxv * ix + fx * -iy, mz = rzv * ix + fz * -iy;
+  const amt = Math.hypot(mx, mz);
+  if (amt > 0.01) {
+    player.pos.x += mx * 4.3 * dt; player.pos.z += mz * 4.3 * dt;
+    resolveCollisions(player.pos, 0.35);
+    player.yaw = lerpAngle(player.yaw, Math.atan2(mx, mz), 1 - Math.exp(-12 * dt));
+  } else if (dlg.npc) {
+    player.yaw = lerpAngle(player.yaw, Math.atan2(dlg.npc.p.x - player.pos.x, dlg.npc.p.z - player.pos.z), 1 - Math.exp(-8 * dt));
+  } else if (activity) {
+    const mk = activity.obj.marker;
+    player.yaw = lerpAngle(player.yaw, Math.atan2(mk.x - player.pos.x, mk.z - player.pos.z), 1 - Math.exp(-8 * dt));
+  }
+  player.char.group.position.copy(player.pos);
+  player.char.group.rotation.y = player.yaw;
+  animChar(player.char, amt, dt, time, { carryR: inv.coffee > 0, carryL: inv.papers > 0 });
+
+  // --- tìm thứ gần nhất để tương tác ---
+  cand = null;
+  if (canMove) {
+    let best = 1e9;
+    for (const n of NPCS) {
+      const d = Math.hypot(player.pos.x - n.p.x, player.pos.z - n.p.z);
+      if (d < 2.8) { const s = d - (npcTask(n) ? 1.5 : 0); if (s < best) { best = s; cand = { kind: 'npc', ref: n }; } }
+    }
+    for (const o of Object.values(objects)) {
+      const d = Math.hypot(player.pos.x - o.point.x, player.pos.z - o.point.z);
+      if (d < 1.7) { const s = d - (objTask(o) ? 1.5 : 0); if (s < best) { best = s; cand = { kind: 'obj', ref: o }; } }
+    }
+  }
+
+  // --- NPC ---
+  const speakingId = dlg.active ? dlg.lines[dlg.i][0] : null;
+  for (const n of NPCS) {
+    let ty = n.baseYaw;
+    if ((dlg.npc === n) || (cand && cand.ref === n)) ty = Math.atan2(player.pos.x - n.p.x, player.pos.z - n.p.z);
+    n.yaw = lerpAngle(n.yaw, ty, 1 - Math.exp(-6 * dt));
+    n.char.group.rotation.y = n.yaw;
+    animChar(n.char, 0, dt, time, { talk: speakingId === n.id && dlg.shown < dlg.full.length });
+  }
+
+  // --- chữ chạy trong hội thoại ---
+  if (dlg.active && dlg.shown < dlg.full.length) {
+    dlg.shown = Math.min(dlg.full.length, dlg.shown + dt * 55);
+    $('dlgTxt').textContent = dlg.full.slice(0, Math.floor(dlg.shown));
+  }
+
+  // --- thanh tiến trình ---
+  if (activity) {
+    const filling = !activity.hold || actionHeld;
+    if (filling) {
+      activity.t += dt;
+      if (activity.hold) { activity.pourT -= dt; if (activity.pourT <= 0) { sfx.pour(); activity.pourT = 0.14; } }
+    }
+    $('pHint').classList.toggle('blink', !!activity.hold && !actionHeld);
+    $('pBar').style.width = Math.min(100, activity.t / activity.time * 100) + '%';
+    if (activity.t >= activity.time) {
+      const a = activity; activity = null;
+      hide('progress'); coffeeCup.visible = false;
+      a.onDone();
+    }
+  }
+
+  // --- nút hành động ---
+  let txt = null, rel = false;
+  if (state === 'play') {
+    if (dlg.active) txt = 'Tiếp ▶';
+    else if (activity) { if (activity.hold) { txt = 'Giữ để pha ☕'; rel = true; } }
+    else if (cand) ({ text: txt, rel } = labelFor(cand));
+  }
+  if (txt !== lastBtn || rel !== lastRel) {
+    lastBtn = txt; lastRel = rel;
+    actBtn.classList.toggle('hidden', !txt);
+    actBtn.classList.toggle('rel', rel);
+    if (txt) $('actLabel').textContent = txt;
+  }
+
+  // --- đèn server nhấp nháy ---
+  ledT -= dt;
+  if (ledT <= 0) { ledT = 0.25; for (const l of leds) if (Math.random() < 0.3) l.visible = !l.visible; }
+
+  updateMarkers();
+  updateCamera(dt);
+}
+
+/* =====================================================================
+   10. KHỞI ĐỘNG
+   ===================================================================== */
+await Promise.race([document.fonts ? document.fonts.ready : Promise.resolve(), new Promise(r => setTimeout(r, 1500))]);
+
+buildOffice();
+for (const n of NPCS) {
+  npcById[n.id] = n;
+  n.char = makeCharacter(n.look);
+  n.p = new THREE.Vector3(n.pos[0], 0, n.pos[1]);
+  n.baseYaw = n.yaw = n.pos[2];
+  n.char.group.position.copy(n.p);
+  const label = textSprite(n.name, n.role, 1.5, { bg: 'rgba(255,255,255,0.88)', fg: hex(n.look.shirt), size: 58 });
+  label.position.set(0, 2.55, 0);
+  n.char.group.add(label);
+}
+player.char = makeCharacter({ shirt: 0x2f8fd8, pants: 0x2d3446, hair: 0x24170f, style: 'short', badge: true });
+heldCup = new THREE.Group();
+cyl(0.08, 0.065, 0.16, 0xffffff, 0, 0, 0, 10, { parent: heldCup });
+cyl(0.07, 0.07, 0.01, 0x6b3e1f, 0, 0.15, 0, 10, { parent: heldCup });
+heldCup.position.set(0, -0.86, 0.06); heldCup.rotation.x = 1.1; heldCup.visible = false;
+player.char.arms[1].add(heldCup);
+heldPapers = new THREE.Group();
+box(0.3, 0.05, 0.38, 0xffffff, 0, 0, 0, { parent: heldPapers });
+box(0.2, 0.01, 0.03, 0x8899aa, 0, 0.05, 0.05, { parent: heldPapers, cast: false });
+heldPapers.position.set(0, -0.84, 0.12); heldPapers.rotation.x = 1.1; heldPapers.visible = false;
+player.char.arms[0].add(heldPapers);
+player.char.group.position.copy(player.pos);
+player.char.group.rotation.y = player.yaw;
+for (let i = 0; i < 8; i++) {
+  const m = new THREE.Mesh(markerGeo, markerMat);
+  m.rotation.x = Math.PI; m.visible = false;
+  scene.add(m); markers.push(m);
+}
+// nón chỉ đường quay mũi xuống: đặt rotation.x = PI rồi quay quanh trục y của thế giới
+for (const m of markers) m.rotation.order = 'YXZ';
+
+const clock = new THREE.Clock();
+function loop() {
+  requestAnimationFrame(loop);
+  const dt = Math.min(clock.getDelta(), 0.05);
+  time += dt;
+  update(dt);
+  renderer.render(scene, camera);
+}
+loop();
+window.__gameReady = true;
+hide('loadErr');
+$('startBtn').disabled = false;
+$('startBtn').textContent = 'Bắt đầu làm việc ▶';
+</script>
+</body>
+</html>
